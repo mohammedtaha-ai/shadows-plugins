@@ -1,0 +1,8 @@
+{
+  "name": "shadows",
+  "version": "0.1.0",
+  "description": "Connects your agent to a running Shadows and teaches it how the project is designed, planned and run there.",
+  "author": { "name": "Mohammed Taha" },
+  "license": "MIT",
+  "repository": "https://github.com/mohammedtaha-ai/shadows-plugins"
+}

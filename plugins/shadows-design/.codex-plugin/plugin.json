@@ -1,0 +1,8 @@
+{
+  "name": "shadows-design",
+  "version": "0.1.0",
+  "description": "Product design skills for the Shadows designer, or for any agent that draws screens: directions, identity, states and Arabic interfaces.",
+  "author": { "name": "Mohammed Taha" },
+  "license": "MIT",
+  "repository": "https://github.com/mohammedtaha-ai/shadows-plugins"
+}

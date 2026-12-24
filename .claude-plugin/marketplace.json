@@ -1,0 +1,21 @@
+{
+  "name": "shadows",
+  "owner": { "name": "Mohammed Taha" },
+  "metadata": { "description": "Skills and connections for working with Shadows from Claude Code and Codex." },
+  "plugins": [
+    {
+      "name": "shadows",
+      "source": "./plugins/shadows",
+      "description": "Connects your agent to a running Shadows and teaches it how the project is designed, planned and run there.",
+      "category": "productivity",
+      "license": "MIT"
+    },
+    {
+      "name": "shadows-design",
+      "source": "./plugins/shadows-design",
+      "description": "Product design skills for the Shadows designer, or for any agent that draws screens: directions, identity, states and Arabic interfaces.",
+      "category": "design",
+      "license": "MIT"
+    }
+  ]
+}
