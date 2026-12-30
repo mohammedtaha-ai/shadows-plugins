@@ -1,0 +1,12 @@
+target/
+node_modules/
+.serena/
+
+# Secrets never enter this repository.
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
