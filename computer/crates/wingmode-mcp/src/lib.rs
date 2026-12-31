@@ -5,9 +5,7 @@
 //!   controls back at any moment.
 //! - [`client`]: a flight uses the tools of other MCP servers instead of clicking through a
 //!   screen.
-//! - [`setup`]: what to paste where, to give Wingmode to another agent.
 #![forbid(unsafe_code)]
 
 pub mod client;
 pub mod server;
-pub mod setup;

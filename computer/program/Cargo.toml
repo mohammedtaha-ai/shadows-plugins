@@ -1,0 +1,32 @@
+[package]
+name = "shadows-computer"
+description = "Lets an assistant see and use this PC over MCP, with the person's permission."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+wingmode-a11y.workspace = true
+wingmode-agent.workspace = true
+wingmode-capture.workspace = true
+wingmode-config.workspace = true
+wingmode-core.workspace = true
+wingmode-input.workspace = true
+wingmode-mcp.workspace = true
+wingmode-overlay.workspace = true
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

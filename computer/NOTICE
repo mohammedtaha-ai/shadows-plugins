@@ -21,3 +21,5 @@ What we changed
 
 - Left out: the app, the command line, the voice, the `doctor` checks, the website, the brand
   files and the packaging. The workspace and its lockfile hold only what the rest needs.
+- Added: program/, the binary, from the deck and `mcp serve` of the Wingmode command line. It offers
+  no `fly` tool, and does not explain how to add itself to other programs.
