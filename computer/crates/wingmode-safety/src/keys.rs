@@ -131,7 +131,7 @@ fn enter_blind(ctx: &Context) -> Assessment {
     if ctx.app_in(BROWSERS) && !ctx.host_in(EDITOR_HOSTS) {
         return Assessment::of(
             RiskClass::Send,
-            "Enter may submit something: Wingmode cannot tell which field has the keyboard",
+            "Enter may submit something: Shadows Computer cannot tell which field has the keyboard",
         );
     }
     intended(ctx)
@@ -226,7 +226,7 @@ fn letter(k: char, ctx: &Context) -> Assessment {
     if in_file_menu(ctx) {
         return Assessment::of(
             RiskClass::Run,
-            "a letter picks from this menu, and Wingmode cannot tell what",
+            "a letter picks from this menu, and Shadows Computer cannot tell what",
         );
     }
     match &ctx.focused {
@@ -285,7 +285,7 @@ pub(crate) fn tabs_onto_a_button(text: &str, field: Option<&Element>, ctx: &Cont
     }
     Assessment::of(
         RiskClass::Send,
-        "a Tab moves on to a control Wingmode did not see, and the key behind it presses it",
+        "a Tab moves on to a control Shadows Computer did not see, and the key behind it presses it",
     )
 }
 

@@ -71,7 +71,7 @@ pub(super) fn caption_height(c: &Caption, w: f32) -> f32 {
 pub(super) fn who_label(w: Speaker) -> &'static str {
     match w {
         Speaker::You => "You",
-        Speaker::Wingmode => "Wingmode",
+        Speaker::Wingmode => "Shadows Computer",
     }
 }
 

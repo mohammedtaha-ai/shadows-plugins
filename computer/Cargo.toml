@@ -7,7 +7,7 @@ version = "0.2.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/fursonek/wingmode"
+repository = "https://github.com/mohammedtaha-ai/shadows-plugins"
 publish = false
 
 [workspace.dependencies]

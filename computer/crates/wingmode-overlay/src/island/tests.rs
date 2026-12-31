@@ -317,7 +317,8 @@ fn sizes_grow_with_content() {
 #[test]
 #[ignore = "writes files"]
 fn island_samples() {
-    let dir = std::env::var("WINGMODE_SAMPLES").unwrap_or_else(|_| "target/island-samples".into());
+    let dir = std::env::var("SHADOWS_COMPUTER_SAMPLES")
+        .unwrap_or_else(|_| "target/island-samples".into());
     std::fs::create_dir_all(&dir).unwrap();
     for (name, v) in samples() {
         let mut a = anim_for(&v);

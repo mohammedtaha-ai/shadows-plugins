@@ -158,7 +158,7 @@ fn send_off(ctx: &Context, w: Written<'_>, place: Place, must_see: bool, why: &s
         return Assessment::command(line, why);
     }
     if must_see && known.is_none() {
-        return Assessment::command(line, "Wingmode did not see all of what would run");
+        return Assessment::command(line, "Shadows Computer did not see all of what would run");
     }
     Assessment::safe()
 }

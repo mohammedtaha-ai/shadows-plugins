@@ -254,7 +254,7 @@ fn a_box_nobody_saw_filled_asks() {
     // Nothing is known of what stands there.
     let mut run = Context::new("explorer.exe", "Run");
     let req = held(&mut g, &enter(), &run).expect("unseen");
-    assert_eq!(req.question, "Run a command Wingmode did not see?");
+    assert_eq!(req.question, "Run a command Shadows Computer did not see?");
     let mut start = Context::new("searchhost.exe", "Search");
     assert!(held(&mut g, &enter(), &start).is_some());
     let mut folder = Context::new("explorer.exe", "Downloads");

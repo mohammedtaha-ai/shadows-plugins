@@ -1,10 +1,10 @@
 //! Which model plans the flight: the saved settings, with the environment's overrides.
 //!
-//! `WINGMODE_PROVIDER` picks a provider by id, `WINGMODE_BASE_URL` any OpenAI-compatible
-//! address, `WINGMODE_MODEL` and `WINGMODE_EFFORT` the model and its effort,
-//! `WINGMODE_TIMEOUT_SECS` how long to wait for an answer. Keys come from
+//! `SHADOWS_COMPUTER_PROVIDER` picks a provider by id, `SHADOWS_COMPUTER_BASE_URL` any OpenAI-compatible
+//! address, `SHADOWS_COMPUTER_MODEL` and `SHADOWS_COMPUTER_EFFORT` the model and its effort,
+//! `SHADOWS_COMPUTER_TIMEOUT_SECS` how long to wait for an answer. Keys come from
 //! `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `ant auth login` for Claude, from
-//! `WINGMODE_API_KEY` for the others, then from the credential store.
+//! `SHADOWS_COMPUTER_API_KEY` for the others, then from the credential store.
 
 use std::time::Duration;
 
@@ -88,21 +88,22 @@ impl Setup {
     ) -> Result<Self> {
         let get = |k: &str| env(k).filter(|v| !v.trim().is_empty());
         let mut settings = settings.clone();
-        if let Some(p) = get("WINGMODE_PROVIDER") {
+        if let Some(p) = get("SHADOWS_COMPUTER_PROVIDER") {
             let word = p.trim().to_ascii_lowercase();
             let id = match Secret::from_word(&word) {
                 Some(s) => s.name(),
                 None => {
                     let ids: Vec<&str> = PROVIDERS.iter().map(|p| p.id).collect();
                     return Err(Error::Other(format!(
-                        "WINGMODE_PROVIDER must be one of {}, not `{word}`",
+                        "SHADOWS_COMPUTER_PROVIDER must be one of {}, not `{word}`",
                         ids.join(", ")
                     )));
                 }
             };
             settings.provider = id.into();
         }
-        let env_url = get("WINGMODE_BASE_URL").map(|u| u.trim().trim_end_matches('/').to_string());
+        let env_url =
+            get("SHADOWS_COMPUTER_BASE_URL").map(|u| u.trim().trim_end_matches('/').to_string());
         let info = match &env_url {
             // An address of the person's own; a known one keeps its name and its key.
             Some(u) => PROVIDERS.iter().find(|p| p.base_url == u),
@@ -120,18 +121,19 @@ impl Setup {
             .filter(|p| p.id == settings.provider)
             .and_then(|_| settings.model())
             .map(catalog::current);
-        let model = get("WINGMODE_MODEL")
+        let model = get("SHADOWS_COMPUTER_MODEL")
             .or_else(|| saved.map(Into::into))
             .or_else(|| info.map(|p| p.default_model().into()))
             .ok_or_else(|| {
                 Error::Other(
-                    "WINGMODE_MODEL is not set. Set it to a vision-capable model id.".into(),
+                    "SHADOWS_COMPUTER_MODEL is not set. Set it to a vision-capable model id."
+                        .into(),
                 )
             })?;
         let is_claude = info.is_some_and(|p| p.id == "claude");
         // A key goes only to the service it was stored for, never to an address of one's own.
         let stored = || info.and_then(|p| Secret::from_word(p.id)).and_then(stored);
-        let env_key = get("WINGMODE_API_KEY").filter(|_| !is_claude);
+        let env_key = get("SHADOWS_COMPUTER_API_KEY").filter(|_| !is_claude);
         let (key, key_from) = match env_key {
             Some(k) => (Some(k.trim().to_string()), KeyFrom::Environment),
             None => match stored() {
@@ -139,7 +141,7 @@ impl Setup {
                 None => (None, KeyFrom::Nowhere),
             },
         };
-        let wait = get("WINGMODE_TIMEOUT_SECS")
+        let wait = get("SHADOWS_COMPUTER_TIMEOUT_SECS")
             .and_then(|s| s.trim().parse().ok())
             .filter(|s| *s > 0)
             .map(Duration::from_secs)
@@ -149,7 +151,7 @@ impl Setup {
             name: info.map_or_else(|| host_name(&base_url), |p| p.name.into()),
             base_url,
             model,
-            effort: get("WINGMODE_EFFORT").unwrap_or(settings.effort),
+            effort: get("SHADOWS_COMPUTER_EFFORT").unwrap_or(settings.effort),
             wait,
             key,
             key_from,
@@ -220,7 +222,10 @@ impl Setup {
             let page = self.provider.map_or("", |p| p.key_page);
             return Err(ServiceError::new(&self.name, Trouble::Key, "no key")
                 .say(if page.is_empty() {
-                    format!("{} needs an API key: set WINGMODE_API_KEY.", self.name)
+                    format!(
+                        "{} needs an API key: set SHADOWS_COMPUTER_API_KEY.",
+                        self.name
+                    )
                 } else {
                     format!(
                         "{} needs an API key. Get one at {page} and add it in Settings.",
@@ -361,8 +366,8 @@ mod tests {
     #[test]
     fn a_stored_key_never_goes_to_an_unknown_address() {
         let env = [
-            ("WINGMODE_BASE_URL", "https://proxy.example.com/v1/"),
-            ("WINGMODE_MODEL", "m"),
+            ("SHADOWS_COMPUTER_BASE_URL", "https://proxy.example.com/v1/"),
+            ("SHADOWS_COMPUTER_MODEL", "m"),
         ];
         let s = setup(&on("openai"), &env).unwrap();
         assert_eq!(s.key, None);
@@ -371,7 +376,7 @@ mod tests {
         let e = s.connect().err().unwrap();
         assert_eq!(e.trouble(), Some(Trouble::Key));
         // A known address keeps its own key.
-        let env = [("WINGMODE_BASE_URL", "https://api.openai.com/v1")];
+        let env = [("SHADOWS_COMPUTER_BASE_URL", "https://api.openai.com/v1")];
         let s = setup(&on("claude"), &env).unwrap();
         assert_eq!(s.key.as_deref(), Some("openai-key"));
         assert_eq!(s.model, "gpt-6-luna");
@@ -380,10 +385,10 @@ mod tests {
     #[test]
     fn the_environment_overrides_the_settings() {
         let env = [
-            ("WINGMODE_PROVIDER", "Google"),
-            ("WINGMODE_MODEL", "gemini-4-carbon"),
-            ("WINGMODE_API_KEY", " k "),
-            ("WINGMODE_EFFORT", "high"),
+            ("SHADOWS_COMPUTER_PROVIDER", "Google"),
+            ("SHADOWS_COMPUTER_MODEL", "gemini-4-carbon"),
+            ("SHADOWS_COMPUTER_API_KEY", " k "),
+            ("SHADOWS_COMPUTER_EFFORT", "high"),
         ];
         let s = setup(&on("claude"), &env).unwrap();
         assert_eq!(
@@ -395,9 +400,9 @@ mod tests {
             (s.key_from, s.effort.as_str()),
             (KeyFrom::Environment, "high")
         );
-        assert!(setup(&on("claude"), &[("WINGMODE_PROVIDER", "nobody")]).is_err());
+        assert!(setup(&on("claude"), &[("SHADOWS_COMPUTER_PROVIDER", "nobody")]).is_err());
         // Claude's SDK reads its own variables; this one is for the others.
-        let s = setup(&on("claude"), &[("WINGMODE_API_KEY", "k")]).unwrap();
+        let s = setup(&on("claude"), &[("SHADOWS_COMPUTER_API_KEY", "k")]).unwrap();
         assert_eq!(s.key.as_deref(), Some("claude-key"));
     }
 
@@ -410,7 +415,7 @@ mod tests {
             settings.model_wait_secs = 400;
             assert_eq!(secs(&setup(&settings, &[]).unwrap()), 400);
             for (env, waits) in [(" 7 ", 7), ("0", 400), ("soon", 400)] {
-                let s = setup(&settings, &[("WINGMODE_TIMEOUT_SECS", env)]).unwrap();
+                let s = setup(&settings, &[("SHADOWS_COMPUTER_TIMEOUT_SECS", env)]).unwrap();
                 assert_eq!(secs(&s), waits);
             }
         }

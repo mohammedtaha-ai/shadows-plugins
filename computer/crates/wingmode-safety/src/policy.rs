@@ -45,7 +45,7 @@ impl Policy {
         }
         if ctx.page_unknown && self.lists_sites() {
             return Some(
-                "Wingmode cannot tell which page this is, and you have sites to stay out of".into(),
+                "Shadows Computer cannot tell which page this is, and you have sites to stay out of".into(),
             );
         }
         if let Some(only) = &self.only

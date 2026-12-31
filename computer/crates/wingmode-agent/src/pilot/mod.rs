@@ -122,9 +122,9 @@ fn needs_screenshot_app(app: &str) -> bool {
 }
 
 impl TierPolicy {
-    /// `WINGMODE_TIER=auto|pixels|tree|both`, default `auto`.
+    /// `SHADOWS_COMPUTER_TIER=auto|pixels|tree|both`, default `auto`.
     pub fn from_env() -> Self {
-        match std::env::var("WINGMODE_TIER").as_deref() {
+        match std::env::var("SHADOWS_COMPUTER_TIER").as_deref() {
             Ok("pixels") => Self::Pixels,
             Ok("tree") => Self::Tree,
             Ok("both") => Self::Both,

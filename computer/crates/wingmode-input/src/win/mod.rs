@@ -107,7 +107,7 @@ fn send(inputs: &[INPUT]) -> Result<()> {
     if sent as usize != inputs.len() {
         return Err(Error::Input(format!(
             "SendInput delivered {sent} of {} events. Windows blocks input to windows of \
-             apps running as administrator; Wingmode does not run elevated.",
+             apps running as administrator; Shadows Computer does not run elevated.",
             inputs.len()
         )));
     }

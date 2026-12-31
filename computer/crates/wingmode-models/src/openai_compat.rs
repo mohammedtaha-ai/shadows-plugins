@@ -191,7 +191,7 @@ impl OpenAiCompat {
             .pool_idle_timeout(Duration::from_secs(90))
             // Pictures of the screen go to the address the person chose and nowhere else.
             .redirect(reqwest::redirect::Policy::none())
-            .user_agent(concat!("wingmode/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("shadows-computer/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| Error::Model(e.to_string()))?;
         Ok(Self {

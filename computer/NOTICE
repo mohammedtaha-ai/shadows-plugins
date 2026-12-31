@@ -23,3 +23,6 @@ What we changed
   files and the packaging. The workspace and its lockfile hold only what the rest needs.
 - Added: program/, the binary, from the deck and `mcp serve` of the Wingmode command line. It offers
   no `fly` tool, and does not explain how to add itself to other programs.
+- Renamed: what a person or a model reads says Shadows Computer, and so do the folders, the saved
+  keys, the environment variables and the windows. The crates keep their names. Wingmode's logo
+  and the examples that drew its brand files are gone.

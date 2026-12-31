@@ -29,7 +29,7 @@ const EVERYWHERE: Rect = Rect::new(-100_000, -100_000, 200_000, 200_000);
 
 const PRIVATE: &str = "The window in front is private: you cannot see it or act in it. Bring \
                        another window forward with focus or open, or say what you need and finish.";
-const OWN: &str = "Wingmode's own window is in front, and you cannot see it or act in it. Bring \
+const OWN: &str = "Shadows Computer's own window is in front, and you cannot see it or act in it. Bring \
                    another window forward with focus or open.";
 
 /// What a step is about to show the model.
@@ -101,7 +101,7 @@ pub(super) fn look<T: UiTree, I: Injector, O: Operator>(c: &mut Cockpit<'_, T, I
     let mut dark = windows.clone();
     for (w, d) in windows.iter_mut().zip(&mut dark) {
         if !w.private && c.page_unknown(w) {
-            w.title = "(a page Wingmode could not read yet)".into();
+            w.title = "(a page Shadows Computer could not read yet)".into();
             d.private = true;
         }
     }

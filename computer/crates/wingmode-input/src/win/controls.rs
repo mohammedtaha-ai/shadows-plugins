@@ -13,6 +13,8 @@ pub struct Controls(HANDLE);
 impl Controls {
     /// Takes the controls, or says that another Wingmode has them.
     pub fn take() -> Result<Self> {
+        // Wingmode's own name, on purpose: an installed Wingmode takes the same lock, so the two
+        // never move the mouse at the same time.
         Self::named(w!("Local\\Wingmode.Controls"))
     }
 
@@ -27,7 +29,7 @@ impl Controls {
                 _ => {
                     let _ = CloseHandle(h);
                     Err(Error::Other(
-                        "Another Wingmode is flying right now. Wait until it ends, or press Esc twice to stop it.".into(),
+                        "Another program like this one is using the mouse and keyboard right now. Wait until it ends, or press Esc twice to stop it.".into(),
                     ))
                 }
             }

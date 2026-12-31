@@ -109,11 +109,11 @@ const MAX_PLAIN_URL: usize = 220;
 fn open(what: &str) -> Assessment {
     let w = norm(what);
     if let Some(d) = denied_word(&w) {
-        return Assessment::refused(format!("Wingmode does not act in {d}"));
+        return Assessment::refused(format!("Shadows Computer does not act in {d}"));
     }
     if w.starts_with("https://") || w.starts_with("http://") {
         if page_is_denied(&w) {
-            return Assessment::refused("Wingmode does not open password pages");
+            return Assessment::refused("Shadows Computer does not open password pages");
         }
         return if w.chars().count() > MAX_PLAIN_URL {
             Assessment::of(
@@ -144,7 +144,7 @@ pub fn classify(a: &Action, ctx: &Context) -> Assessment {
     // Moving on to another window is how the pilot leaves a denied one.
     if let Action::Focus(q) = a {
         return match denied_word(q) {
-            Some(w) => Assessment::refused(format!("Wingmode does not act in {w}")),
+            Some(w) => Assessment::refused(format!("Shadows Computer does not act in {w}")),
             None => Assessment::safe(),
         };
     }
@@ -152,13 +152,16 @@ pub fn classify(a: &Action, ctx: &Context) -> Assessment {
         return open(what);
     }
     if ctx.app_in(OWN_APPS) {
-        return Assessment::refused("Wingmode does not act in its own window");
+        return Assessment::refused("Shadows Computer does not act in its own window");
     }
     if ctx.app_in(DENY_APPS) {
-        return Assessment::refused(format!("Wingmode does not act in {}", ctx.app_name()));
+        return Assessment::refused(format!(
+            "Shadows Computer does not act in {}",
+            ctx.app_name()
+        ));
     }
     if let Some(w) = denied_word(&ctx.title) {
-        return Assessment::refused(format!("Wingmode does not act in {w}"));
+        return Assessment::refused(format!("Shadows Computer does not act in {w}"));
     }
     if let Some(p) = ctx.denied_page() {
         // Going somewhere else through the address bar is fine; acting on the page is not.
@@ -173,9 +176,9 @@ pub fn classify(a: &Action, ctx: &Context) -> Assessment {
         };
         let r = leaves.then(|| judge(a, ctx));
         // A script typed into the address bar runs in the page.
-        return r
-            .filter(|r| r.command.is_none())
-            .unwrap_or_else(|| Assessment::refused(format!("Wingmode does not act on {p}")));
+        return r.filter(|r| r.command.is_none()).unwrap_or_else(|| {
+            Assessment::refused(format!("Shadows Computer does not act on {p}"))
+        });
     }
     judge(a, ctx)
 }

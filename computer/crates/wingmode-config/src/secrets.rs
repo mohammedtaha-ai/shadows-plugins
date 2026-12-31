@@ -1,4 +1,4 @@
-//! API keys in the OS credential store, one entry per provider: `wingmode:<provider>`.
+//! API keys in the OS credential store, one entry per provider: `shadows-computer:<provider>`.
 
 use wingmode_core::{Error, Result};
 
@@ -44,7 +44,7 @@ impl Secret {
     }
 
     fn target(self) -> String {
-        format!("wingmode:{}", self.name())
+        format!("shadows-computer:{}", self.name())
     }
 
     /// The stored key, if there is one.
@@ -136,7 +136,7 @@ mod imp {
 
     pub fn write(target: &str, value: &str) -> Result<()> {
         let mut name: Vec<u16> = target.encode_utf16().chain(Some(0)).collect();
-        let mut user: Vec<u16> = "wingmode".encode_utf16().chain(Some(0)).collect();
+        let mut user: Vec<u16> = "shadows-computer".encode_utf16().chain(Some(0)).collect();
         let mut blob = value.as_bytes().to_vec();
         let cred = CREDENTIALW {
             Type: CRED_TYPE_GENERIC,
@@ -240,7 +240,7 @@ mod tests {
     #[test]
     #[ignore = "writes to the real Credential Manager"]
     fn round_trip() {
-        let t = "wingmode:test-round-trip";
+        let t = "shadows-computer:test-round-trip";
         imp::write(t, "value-123").unwrap();
         assert_eq!(imp::read(t).unwrap().as_deref(), Some("value-123"));
         assert!(imp::delete(t).unwrap());

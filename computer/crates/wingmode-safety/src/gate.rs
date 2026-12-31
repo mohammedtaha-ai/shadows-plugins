@@ -147,7 +147,7 @@ fn command_question(line: &str) -> String {
     let line = line.replace(UNSEEN, "…");
     let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
     if line.trim_matches(['…', ' ']).is_empty() {
-        return "Run a command Wingmode did not see?".into();
+        return "Run a command Shadows Computer did not see?".into();
     }
     match shown(&line) {
         (all, rest) if rest.is_empty() => format!("Run \"{all}\"?"),
@@ -345,7 +345,7 @@ impl Gate {
         let own = command.is_some() || secret || (class == RiskClass::Run && !clicks);
         let why = match &declared {
             _ if !why.is_empty() => why,
-            Some(_) => "Wingmode asked before this step".to_string(),
+            Some(_) => "Shadows Computer asked before this step".to_string(),
             None => "you asked to approve every step".to_string(),
         };
         let top = declared.as_ref().map_or(class, |(d, _)| class.max(*d));
@@ -378,7 +378,7 @@ impl Gate {
         };
         let (class, why) = match declared {
             // The question is the call itself, never the model's words for it.
-            Some((d, _)) => (d.max(class), "Wingmode asked before this step"),
+            Some((d, _)) => (d.max(class), "Shadows Computer asked before this step"),
             None if !trusted => (
                 class,
                 "a tool of another program, which can do anything that program can",

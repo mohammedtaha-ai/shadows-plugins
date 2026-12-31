@@ -83,7 +83,7 @@ const PROGRESS_EVERY: u32 = 10;
 const TICK: Duration = Duration::from_millis(500);
 
 const INSTRUCTIONS: &str = "\
-Wingmode lets you see and use the Windows PC of the person you work for, with their permission. \
+Shadows Computer lets you see and use the Windows PC of the person you work for, with their permission. \
 Call `look` first, then `act` with a few action lines, and read the new view it returns before \
 you go on. Prefer element ids (e12) from the view over pixels. The person watches every action \
 and can take the controls at any moment; anything that sends, pays, deletes, runs a command or \
@@ -238,7 +238,7 @@ impl Server {
             reply,
         };
         if self.jobs.send(job).is_err() {
-            return Answer::failed("Wingmode has shut down.");
+            return Answer::failed("Shadows Computer has shut down.");
         }
         let token = ctx.meta.get_progress_token();
         let mut ticks = 0u32;
@@ -246,7 +246,7 @@ impl Server {
             tokio::select! {
                 biased;
                 a = &mut answer => {
-                    return a.unwrap_or_else(|_| Answer::failed("Wingmode stopped unexpectedly."));
+                    return a.unwrap_or_else(|_| Answer::failed("Shadows Computer stopped unexpectedly."));
                 }
                 () = ctx.ct.cancelled() => return Answer::failed("The call was cancelled."),
                 () = tokio::time::sleep(TICK) => {
@@ -328,7 +328,8 @@ impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(
-                Implementation::new("wingmode", env!("CARGO_PKG_VERSION")).with_title("Wingmode"),
+                Implementation::new("shadows-computer", env!("CARGO_PKG_VERSION"))
+                    .with_title("Shadows Computer"),
             )
             .with_instructions(INSTRUCTIONS)
     }

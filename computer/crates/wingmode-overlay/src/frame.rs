@@ -180,7 +180,7 @@ mod window {
                 let _ = ready.send(Err("GetModuleHandleW failed".into()));
                 return;
             };
-            let class = w!("WingmodeOverlay");
+            let class = w!("ShadowsComputerOverlay");
             RegisterClassW(&WNDCLASSW {
                 lpfnWndProc: Some(wndproc),
                 hInstance: module.into(),
@@ -194,7 +194,7 @@ mod window {
                     | WS_EX_TOOLWINDOW
                     | WS_EX_NOACTIVATE,
                 class,
-                w!("Wingmode overlay"),
+                w!("Shadows Computer overlay"),
                 WS_POPUP,
                 bounds.x,
                 bounds.y,

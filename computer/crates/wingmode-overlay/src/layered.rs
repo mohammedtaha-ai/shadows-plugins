@@ -11,9 +11,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 /// Keeps `hwnd` out of every screenshot, ours included: the model never sees Wingmode itself.
-/// `WINGMODE_SHOW_IN_CAPTURE=1` turns this off for pictures of Wingmode.
+/// `SHADOWS_COMPUTER_SHOW_IN_CAPTURE=1` turns this off for pictures of Wingmode.
 pub(crate) fn exclude_from_capture(hwnd: HWND) {
-    let show = std::env::var("WINGMODE_SHOW_IN_CAPTURE").is_ok_and(|v| v == "1");
+    let show = std::env::var("SHADOWS_COMPUTER_SHOW_IN_CAPTURE").is_ok_and(|v| v == "1");
     let how = if show {
         WDA_NONE
     } else {

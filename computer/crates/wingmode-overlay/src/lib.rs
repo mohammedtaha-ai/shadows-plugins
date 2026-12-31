@@ -7,7 +7,6 @@ mod frame;
 pub mod island;
 #[cfg(windows)]
 mod layered;
-pub mod mark;
 #[cfg(windows)]
 mod pace;
 #[cfg(windows)]

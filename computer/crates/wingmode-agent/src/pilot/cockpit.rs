@@ -416,7 +416,10 @@ impl<'a, T: UiTree, I: Injector, O: Operator> Cockpit<'a, T, I, O> {
             Action::Focus(name) => match self.window_called(name) {
                 Some((w, _)) if w.private => {
                     let app = app_name(&w.app);
-                    return self.skip(a, &format!("{app} is private: Wingmode does not use it"));
+                    return self.skip(
+                        a,
+                        &format!("{app} is private: Shadows Computer does not use it"),
+                    );
                 }
                 Some((w, false)) => {
                     by_app = Action::Focus(w.title);
@@ -431,7 +434,7 @@ impl<'a, T: UiTree, I: Injector, O: Operator> Cockpit<'a, T, I, O> {
         let leaves = matches!(a, Action::Focus(_) | Action::Open(_));
         if let Some(f) = front.as_ref().filter(|f| f.elevated && !leaves) {
             let why = format!(
-                "{} runs as administrator, and Windows keeps Wingmode's mouse and keyboard out \
+                "{} runs as administrator, and Windows keeps Shadows Computer's mouse and keyboard out \
                  of it: the person has to do this step themselves",
                 f.app
             );
@@ -458,7 +461,10 @@ impl<'a, T: UiTree, I: Injector, O: Operator> Cockpit<'a, T, I, O> {
             budget,
         );
         if ctx.page_unknown && seen.snap.title == CLOSED_TITLE {
-            return self.skip(a, "the page in front is private: Wingmode does not use it");
+            return self.skip(
+                a,
+                "the page in front is private: Shadows Computer does not use it",
+            );
         }
         let on = ctx.element.as_ref().map(|e| e.name.as_str());
         let permit = match self.gate.authorize(a, &ctx) {

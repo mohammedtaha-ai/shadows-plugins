@@ -526,7 +526,7 @@ fn run(
             let _ = ready.send(Err("GetModuleHandleW failed".into()));
             return;
         };
-        let class = w!("WingmodeIsland");
+        let class = w!("ShadowsComputerIsland");
         let wc = WNDCLASSW {
             lpfnWndProc: Some(messages::wndproc),
             hInstance: module.into(),
@@ -537,7 +537,7 @@ fn run(
         let hwnd = match CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             class,
-            w!("Wingmode"),
+            w!("Shadows Computer"),
             WS_POPUP,
             0,
             0,

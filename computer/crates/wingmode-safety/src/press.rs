@@ -46,7 +46,10 @@ pub(crate) fn agreeing_to(e: &Element, ctx: &Context) -> Assessment {
     if ctx.around.trim().is_empty() {
         return Assessment::of(
             RiskClass::Run,
-            format!("Wingmode cannot read what \"{}\" agrees to here", quoted(e)),
+            format!(
+                "Shadows Computer cannot read what \"{}\" agrees to here",
+                quoted(e)
+            ),
         );
     }
     Assessment::safe()
@@ -185,7 +188,7 @@ pub(crate) fn intended(ctx: &Context) -> Assessment {
             return Assessment::of(
                 class,
                 format!(
-                    "Wingmode cannot read this control, and the step is \"{}\"",
+                    "Shadows Computer cannot read this control, and the step is \"{}\"",
                     ctx.intent.trim()
                 ),
             );

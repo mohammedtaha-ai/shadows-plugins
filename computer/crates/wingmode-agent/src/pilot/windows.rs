@@ -132,7 +132,7 @@ impl<T: UiTree, I: Injector, O: Operator> Cockpit<'_, T, I, O> {
             if place.behind && self.opts.policy.hides(&place.app, &place.title) {
                 let app = app_name(&place.app);
                 return Err(format!(
-                    "that point is in a window of {app}, and Wingmode stays out of it"
+                    "that point is in a window of {app}, and Shadows Computer stays out of it"
                 ));
             }
         }
@@ -161,7 +161,7 @@ impl<T: UiTree, I: Injector, O: Operator> Cockpit<'_, T, I, O> {
         }
         if self.page_unknown(&w) {
             return Err(format!(
-                "Wingmode cannot tell which page that window of {} shows: bring it forward with \
+                "Shadows Computer cannot tell which page that window of {} shows: bring it forward with \
                  focus first",
                 app_name(&w.app)
             ));

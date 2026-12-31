@@ -342,8 +342,8 @@ async fn connect(
 ) -> std::result::Result<(Client, Vec<ToolInfo>), String> {
     let mut me = ClientConfig::default();
     me.capabilities = ClientCapabilities::default();
-    me.client_info =
-        Implementation::new("wingmode", env!("CARGO_PKG_VERSION")).with_title("Wingmode");
+    me.client_info = Implementation::new("shadows-computer", env!("CARGO_PKG_VERSION"))
+        .with_title("Shadows Computer");
     // The newest protocol first; servers from before it get the older handshake.
     let mode = ClientLifecycleMode::Auto {
         preferred_versions: vec![ProtocolVersion::LATEST],
