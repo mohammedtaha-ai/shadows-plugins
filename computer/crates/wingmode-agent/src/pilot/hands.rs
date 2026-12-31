@@ -10,7 +10,7 @@ use wingmode_safety::Policy;
 
 use super::cockpit::{Cockpit, Flow, Kept};
 use super::look;
-use super::seen::Seen;
+use super::seen::{KeysTo, Seen};
 use super::{FlightEvent, FlightOptions, Operator, Outcome, TierPolicy};
 
 /// The most lines one call may run, so the person is never far from a pause.
@@ -101,15 +101,25 @@ impl Hands {
         O: Operator,
     {
         let mut c = Cockpit::new(tree, input, op, &self.opts);
-        let view = look::look(&mut c);
-        let listed = self.opts.tier != TierPolicy::Pixels && !view.snap.elements.is_empty();
-        let img = if picture || !listed {
-            match look::picture(&mut c, screen, &view, false, self.opts.long_edge).await? {
-                Some((img, _)) => Some(img),
-                None => return Err(Error::Other(TAKEN.into())),
+        let mut again = true;
+        let (view, listed, img, keys) = loop {
+            let before = c.input.front_window();
+            let view = look::look(&mut c);
+            let listed = self.opts.tier != TierPolicy::Pixels && !view.snap.elements.is_empty();
+            let img = if picture || !listed {
+                match look::picture(&mut c, screen, &view, false, self.opts.long_edge).await? {
+                    Some((img, _)) => Some(img),
+                    None => return Err(Error::Other(TAKEN.into())),
+                }
+            } else {
+                None
+            };
+            // Another window may have come up meanwhile: then this shows neither of them.
+            let keys = KeysTo::still(c.input, before);
+            if keys != KeysTo::NoneYet || !again {
+                break (view, listed, img, keys);
             }
-        } else {
-            None
+            again = false;
         };
         let mut text = String::new();
         if let Some(why) = view.closed {
@@ -140,6 +150,7 @@ impl Hands {
             stale: false,
             at: Instant::now(),
             tabbed_from: None,
+            keys,
         });
         Ok(Sight { text, picture })
     }
@@ -174,7 +185,8 @@ impl Hands {
         let kept = kept.unwrap_or_else(|| Kept::new(self.opts.policy.clone()));
         let mut c = Cockpit::resume(tree, input, op, &self.opts, kept);
         if self.seen.is_none() {
-            // Keys and `open` need no view, but the rules want to know what is in front.
+            // `open` and `focus` need no view, but the rules want to know what is in front. Keys
+            // wait: the program has not seen where they would go.
             let view = look::look(&mut c);
             self.seen = Some(Seen::listed(view.snap));
             c.history.clear();

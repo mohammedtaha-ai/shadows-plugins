@@ -9,7 +9,7 @@ use wingmode_safety::lists::{BROWSERS, OWN_APPS};
 use wingmode_vision::{EncodedImage, encode_for_model, mask_rects};
 
 use super::cockpit::Cockpit;
-use super::seen::{CLOSED_TITLE, is_secret, page_unread};
+use super::seen::{CLOSED_TITLE, KeysTo, is_secret, page_unread};
 use super::{FlightEvent, Operator, sleep_or_stop};
 use crate::trace::HIDDEN;
 
@@ -130,6 +130,25 @@ pub(super) fn look<T: UiTree, I: Injector, O: Operator>(c: &mut Cockpit<'_, T, I
         windows,
         closed,
         masks,
+    }
+}
+
+/// A look, and where keys may go after it: to the window that was in front before it and still
+/// is. When another one came up meanwhile it looks again, once.
+pub(super) fn look_for_keys<T: UiTree, I: Injector, O: Operator>(
+    c: &mut Cockpit<'_, T, I, O>,
+) -> (View, KeysTo) {
+    let told = c.history.len();
+    let mut again = true;
+    loop {
+        let before = c.input.front_window();
+        let view = look(c);
+        let keys = KeysTo::still(c.input, before);
+        if keys != KeysTo::NoneYet || !again {
+            return (view, keys);
+        }
+        again = false;
+        c.history.truncate(told);
     }
 }
 

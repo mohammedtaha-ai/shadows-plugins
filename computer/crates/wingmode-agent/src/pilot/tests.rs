@@ -71,7 +71,11 @@ impl Injector for Recorder {
         Ok(())
     }
     fn type_text(&mut self, t: &str) -> Result<()> {
-        self.0.push(format!("type {t}"));
+        // The characters of one line come one by one.
+        match self.0.last_mut() {
+            Some(line) if line.starts_with("type ") => line.push_str(t),
+            _ => self.0.push(format!("type {t}")),
+        }
         Ok(())
     }
     fn focus_window(&mut self, q: &str) -> Result<Option<String>> {

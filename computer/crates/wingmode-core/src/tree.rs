@@ -364,6 +364,10 @@ pub struct WindowInfo {
     /// The platform's own number for it.
     #[serde(skip)]
     pub handle: isize,
+    /// The number of the window that owns it, as in
+    /// [`Injector::front_window`](crate::Injector::front_window): its own when none does.
+    #[serde(skip)]
+    pub owner: isize,
 }
 
 /// The parts of private windows that show on screen, to black out: each private window less

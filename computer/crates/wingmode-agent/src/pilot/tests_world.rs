@@ -35,12 +35,41 @@ pub(super) struct World {
     pub tab_goes_to: Option<(UiElement, u32)>,
     /// `focus` finds no window.
     pub stays: bool,
+    /// `focus` finds the window, and Windows does not bring it forward.
+    pub refuses_focus: bool,
+    /// The window that comes to the front once this many characters were typed.
+    pub interrupts: Option<(usize, Foreground)>,
+    /// The windows that come to the front one after another, each during a read of the controls.
+    pub flickers: Vec<Foreground>,
+    /// Dialogs, each with the number of the window that owns it.
+    pub owners: Vec<(isize, isize)>,
+    /// Where the pointer is.
+    pointer: Point,
+    /// The last thing in the log is a text that is being typed.
+    typing: bool,
     /// Apps `open` can start, and the window each one brings up.
-    apps: Vec<(&'static str, Foreground)>,
+    pub apps: Vec<(&'static str, Foreground)>,
     can_paste: bool,
     /// Typing puts this in the focused field instead of the text.
     field_shows: Option<&'static str>,
     log: Vec<String>,
+}
+
+impl World {
+    fn owner(&self, window: isize) -> isize {
+        let owned = self.owners.iter().find(|(w, _)| *w == window);
+        owned.map_or(window, |(_, owner)| *owner)
+    }
+
+    fn bring_forward(&mut self, w: &WindowInfo) {
+        self.front = Foreground {
+            app: w.app.clone(),
+            title: w.title.clone(),
+            console: w.console,
+            handle: w.handle,
+            ..Foreground::default()
+        };
+    }
 }
 
 #[derive(Clone)]
@@ -53,6 +82,9 @@ impl UiTree for Desk {
             w.deaf -= 1;
             return Err(Error::Other("no answer in time".into()));
         }
+        if let Some(front) = w.flickers.pop() {
+            w.front = front;
+        }
         Ok(w.snap.clone())
     }
     fn windows(&mut self) -> Vec<WindowInfo> {
@@ -61,7 +93,11 @@ impl UiTree for Desk {
     fn window_at(&mut self, p: Point) -> Option<WindowInfo> {
         let w = self.0.borrow();
         let hit = |w: &&WindowInfo| !w.minimized && w.bounds.contains(p);
-        w.windows.iter().find(hit).cloned()
+        let hit = w.windows.iter().find(hit)?;
+        Some(WindowInfo {
+            owner: w.owner(hit.handle),
+            ..hit.clone()
+        })
     }
     fn pages_in(&mut self, w: &WindowInfo) -> Vec<String> {
         let world = self.0.borrow();
@@ -131,14 +167,17 @@ impl Desk {
     }
 
     fn note(&self, s: String) -> Result<()> {
-        self.0.borrow_mut().log.push(s);
+        let mut w = self.0.borrow_mut();
+        w.typing = false;
+        w.log.push(s);
         Ok(())
     }
 }
 
 impl Injector for Desk {
-    fn pointer_move(&mut self, _: Point, _: Motion) -> Result<()> {
+    fn pointer_move(&mut self, to: Point, _: Motion) -> Result<()> {
         let mut w = self.0.borrow_mut();
+        w.pointer = to;
         if let Some(e) = w.comes_up.clone() {
             w.under = Some(e);
         }
@@ -148,6 +187,10 @@ impl Injector for Desk {
         Ok(())
     }
     fn click(&mut self, _: MouseButton, _: u8) -> Result<()> {
+        let pointer = self.0.borrow().pointer;
+        if let Some(under) = self.window_at(pointer).filter(|w| !w.minor) {
+            self.0.borrow_mut().bring_forward(&under);
+        }
         self.note("click".into())
     }
     fn scroll(&mut self, _: i32, _: i32) -> Result<()> {
@@ -159,13 +202,23 @@ impl Injector for Desk {
     fn key(&mut self, c: &Chord) -> Result<()> {
         self.note(format!("key {c}"))
     }
+    /// The characters of one line come one by one, and stand in the log as one text.
     fn type_text(&mut self, t: &str) -> Result<()> {
         let mut w = self.0.borrow_mut();
-        let shows = w.field_shows.unwrap_or(t).to_string();
+        if !w.typing {
+            w.typing = true;
+            w.log.push("type ".into());
+        }
+        let line = w.log.last_mut().unwrap();
+        line.push_str(t);
+        let text = line["type ".len()..].to_string();
+        if let Some((_, front)) = w.interrupts.take_if(|(n, _)| *n == text.chars().count()) {
+            w.front = front;
+        }
+        let shows = w.field_shows.map_or(text, str::to_string);
         if let Some(f) = &mut w.focused {
             f.value = Some(shows);
         }
-        w.log.push(format!("type {t}"));
         Ok(())
     }
     fn paste_text(&mut self, t: &str) -> Result<bool> {
@@ -181,18 +234,36 @@ impl Injector for Desk {
             return Ok(None);
         };
         w.front = front;
-        w.log.push(format!("open {name}"));
+        drop(w);
+        self.note(format!("open {name}"))?;
         Ok(Some(name.into()))
     }
     fn focus_window(&mut self, q: &str) -> Result<Option<String>> {
         self.note(format!("focus {q}"))?;
-        Ok((!self.0.borrow().stays).then(|| q.into()))
+        let mut w = self.0.borrow_mut();
+        if w.stays {
+            return Ok(None);
+        }
+        let there = w.windows.iter().find(|w| w.title.contains(q)).cloned();
+        let there = there.unwrap_or_else(|| WindowInfo {
+            app: w.front.app.clone(),
+            title: q.into(),
+            ..WindowInfo::default()
+        });
+        if !w.refuses_focus {
+            w.bring_forward(&there);
+        }
+        Ok(Some(there.title))
     }
     fn release_all(&mut self) -> Result<()> {
         Ok(())
     }
     fn foreground(&mut self) -> Option<Foreground> {
         Some(self.0.borrow().front.clone())
+    }
+    fn front_window(&mut self) -> Option<isize> {
+        let w = self.0.borrow();
+        Some(w.owner(w.front.handle))
     }
 }
 

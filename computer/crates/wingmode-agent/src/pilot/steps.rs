@@ -12,8 +12,8 @@ use wingmode_safety::lists::BROWSERS;
 
 use super::cockpit::{Cockpit, Flow};
 use super::history::{MAX_HISTORY_ENTRIES, board, compact_history};
-use super::look::{LOOK_LONG_EDGE, View, look, picture};
-use super::seen::{Place, Seen, is_secret, needs_focus, target_of};
+use super::look::{LOOK_LONG_EDGE, View, look_for_keys, picture};
+use super::seen::{KeysTo, Place, Seen, is_secret, needs_focus, target_of};
 use super::{
     FlightEvent, FlightOptions, FlightReport, Operator, Outcome, STOP_POLL, TierPolicy,
     sleep_or_stop,
@@ -90,10 +90,12 @@ where
         // Tier 0: a request simple enough for no model at all, if every action is safe. Some
         // are simple enough not to look first either.
         let tier0 = step == 1 && opts.reflex;
+        let front = c.input.front_window();
         let mut reflex = if tier0 { blind_reflex(&mut c) } else { None };
-        let view = match reflex {
-            Some(_) => View::default(),
-            None => look(&mut c),
+        let (view, mut keys) = match reflex {
+            // The person asked for it in the window they have in front.
+            Some(_) => (View::default(), KeysTo::still(c.input, front)),
+            None => look_for_keys(&mut c),
         };
         if tier0 && reflex.is_none() && view.closed.is_none() {
             reflex = safe_reflex(&mut c, &view.snap);
@@ -120,7 +122,10 @@ where
             if !opts.live {
                 return Ok(c.report(Outcome::DryRun, step, usage));
             }
-            let mut seen = Seen::listed(view.snap);
+            let mut seen = Seen {
+                keys,
+                ..Seen::listed(view.snap)
+            };
             if let Flow::End(outcome) = c.run_all(&acts, &mut seen).await? {
                 return Ok(c.report(outcome, step, usage));
             }
@@ -170,6 +175,10 @@ where
             } else {
                 None
             };
+            // The picture shows what is in front now, the list what was then.
+            if picture.is_some() && keys.check(c.input).is_err() {
+                keys = KeysTo::NoneYet;
+            }
             let encode = t.elapsed();
             let thousandths = provider.points_in_thousandths();
             let (img, all_monitors) = match picture {
@@ -211,6 +220,7 @@ where
                 stale: false,
                 at: Instant::now(),
                 tabbed_from: None,
+                keys,
             };
             let hist_from = c.history.len();
 

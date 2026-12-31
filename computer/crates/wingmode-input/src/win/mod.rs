@@ -517,6 +517,20 @@ impl Injector for SendInputInjector {
     fn foreground(&mut self) -> Option<wingmode_core::Foreground> {
         foreground()
     }
+
+    fn front_window(&mut self) -> Option<isize> {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GA_ROOTOWNER, GetAncestor, GetForegroundWindow,
+        };
+
+        // SAFETY: read-only queries; a window that has closed since has no owner.
+        let (front, owner) = unsafe {
+            let front = GetForegroundWindow();
+            (front, GetAncestor(front, GA_ROOTOWNER))
+        };
+        let window = if owner.0.is_null() { front } else { owner };
+        (!window.0.is_null()).then_some(window.0 as isize)
+    }
 }
 
 impl Drop for SendInputInjector {

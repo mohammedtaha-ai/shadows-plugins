@@ -3,11 +3,14 @@
 use std::time::{Duration, Instant};
 
 use wingmode_core::{
-    Action, Error, Foreground, Key, Modifier, Point, Result, Target, UiElement, UiSnapshot, UiTree,
+    Action, Error, Foreground, Injector, Key, Modifier, Point, Result, Target, UiElement,
+    UiSnapshot, UiTree,
 };
 use wingmode_safety::lists::{BROWSERS, EDITORS};
 use wingmode_safety::{Context, Element, Policy, is_plain_answer};
 use wingmode_vision::EncodedImage;
+
+use super::STOP_POLL;
 
 /// Cap on looking elements up again in the middle of a batch, so a stalled app cannot freeze
 /// it.
@@ -23,6 +26,78 @@ const FRESH: Duration = Duration::from_millis(1500);
 /// it, so the rules read the window itself before anything happens in it.
 pub(super) const CLOSED_TITLE: &str = "(private)";
 
+/// Where keys and text may go: only to a window the program was shown, or brought forward
+/// itself. The person may change windows at any moment, and keys go to whatever is in front.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) enum KeysTo {
+    #[default]
+    NoneYet,
+    Window {
+        /// As [`Injector::front_window`] has it: `None` when no window was in front.
+        number: Option<isize>,
+        app: String,
+    },
+}
+
+impl KeysTo {
+    /// The window in front, when it is still the one that was there `before`.
+    pub fn still<I: Injector>(input: &mut I, before: Option<isize>) -> Self {
+        let app = input.foreground().map(|f| f.app).unwrap_or_default();
+        if input.front_window() != before {
+            return Self::NoneYet;
+        }
+        Self::Window {
+            number: before,
+            app,
+        }
+    }
+
+    /// The window in front, as soon as it is the one that is meant: `is` tells by its number
+    /// and by what it shows.
+    pub fn once<I: Injector>(
+        input: &mut I,
+        patience: Duration,
+        is: impl Fn(Option<isize>, Option<&Foreground>) -> bool,
+    ) -> Self {
+        let t = Instant::now();
+        loop {
+            let number = input.front_window();
+            if is(number, input.foreground().as_ref()) {
+                let there = Self::still(input, number);
+                if there != Self::NoneYet {
+                    return there;
+                }
+            }
+            if t.elapsed() >= patience {
+                return Self::NoneYet;
+            }
+            std::thread::sleep(STOP_POLL);
+        }
+    }
+
+    /// `Err` with the reason when a key pressed now would go somewhere else. It names apps,
+    /// never a title.
+    pub fn check<I: Injector>(&self, input: &mut I) -> std::result::Result<(), String> {
+        let Self::Window { number, app } = self else {
+            return Err(
+                "it is not known which window the keys would go to. Use look or focus first".into(),
+            );
+        };
+        if input.front_window() == *number {
+            return Ok(());
+        }
+        let now = input.foreground().map(|f| f.app).unwrap_or_default();
+        let what = match (app.as_str(), now.as_str()) {
+            ("", "") => "another window came to the front".into(),
+            ("", now) => format!("{now} came to the front"),
+            (app, "") => format!("{app} is no longer in front"),
+            (app, now) if app == now => format!("another window of {app} came to the front"),
+            (app, now) => format!("{app} is no longer in front, {now} is"),
+        };
+        Err(format!("{what}. Use focus before you type again"))
+    }
+}
+
 pub(super) struct Seen {
     pub img: Option<EncodedImage>,
     /// `img` is the small all-monitors overview: for finding windows, not for clicking.
@@ -33,6 +108,7 @@ pub(super) struct Seen {
     pub at: Instant,
     /// What had the keyboard before a Tab that just ran.
     pub tabbed_from: Option<UiElement>,
+    pub keys: KeysTo,
 }
 
 /// Everything `a` points at, in order.
@@ -76,6 +152,7 @@ impl Seen {
             stale: false,
             at: Instant::now(),
             tabbed_from: None,
+            keys: KeysTo::NoneYet,
         }
     }
 

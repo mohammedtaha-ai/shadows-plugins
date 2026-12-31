@@ -97,6 +97,11 @@ pub trait Injector {
     fn foreground(&mut self) -> Option<Foreground> {
         None
     }
+    /// The window in front, as the number of the window that owns it: a dialog counts as the
+    /// window it belongs to. `None` when there is none. Asked before every character.
+    fn front_window(&mut self) -> Option<isize> {
+        self.foreground().map(|f| f.handle)
+    }
 }
 
 /// A tool of another program that a flight may call.

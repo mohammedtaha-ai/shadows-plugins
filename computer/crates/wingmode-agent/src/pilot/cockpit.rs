@@ -10,7 +10,7 @@ use wingmode_safety::{Context, Decision, Gate, Permit, Policy};
 
 use super::guard::Guard;
 use super::history::tool_result;
-use super::moves::{Aim, execute};
+use super::moves::{Aim, Halt, execute};
 use super::seen::{CLOSED_TITLE, Seen, target_of};
 use super::windows::PagesBehind;
 use super::{
@@ -267,6 +267,27 @@ impl<'a, T: UiTree, I: Injector, O: Operator> Cockpit<'a, T, I, O> {
         Ok(Flow::Look)
     }
 
+    /// Keys that stopped because another window than the one they were meant for is in front. A
+    /// text says how much of it went in, never what it was.
+    fn cut(&mut self, a: &Action, why: &str, typed: usize) -> Result<Flow> {
+        let (line, why) = match a {
+            Action::Type { target, text } => {
+                let on = target.map(|t| format!("{t} ")).unwrap_or_default();
+                let all = text.chars().count();
+                let why = format!("stopped after {typed} of {all} characters: {why}");
+                (format!("type {on}\"…\"  # {why}"), why)
+            }
+            _ => (format!("{a}  # not done: {why}"), why.to_string()),
+        };
+        self.op.event(FlightEvent::Skipped {
+            action: a,
+            why: &why,
+        });
+        self.history.push(line);
+        self.history.push(REST_DROPPED.into());
+        Ok(Flow::Look)
+    }
+
     /// Records an action that ran.
     pub(super) fn ran(&mut self, a: &Action, permit: &Permit, note: String, seen: &mut Seen) {
         seen.stale = true;
@@ -440,6 +461,12 @@ impl<'a, T: UiTree, I: Injector, O: Operator> Cockpit<'a, T, I, O> {
             );
             return self.skip(a, &why);
         }
+        // Before anything is judged or asked: that would be about the wrong window.
+        if matches!(a, Action::Key(_) | Action::Type { target: None, .. })
+            && let Err(why) = seen.keys.check(self.input)
+        {
+            return self.cut(a, &why, 0);
+        }
         // Find where the action lands BEFORE classifying it, so a stale snapshot in a batch
         // cannot hide a button that changed its name or a field that became a password field.
         // A lookup that failed is as unsafe to plan past as a stale one: a later `key enter`
@@ -551,7 +578,11 @@ impl<'a, T: UiTree, I: Injector, O: Operator> Cockpit<'a, T, I, O> {
         };
         let tree = &mut *self.tree;
         let arrived = |p| aim.check(tree, p);
-        let result = execute(self.input, &permit, a, &landing, self.glide, paste, arrived);
+        let mut keys = seen.keys.clone();
+        let result = execute(
+            self.input, &mut keys, &permit, a, &landing, self.glide, paste, arrived,
+        );
+        seen.keys = keys;
         seen.stale = true;
         match result {
             Ok(note) => {
@@ -572,8 +603,11 @@ impl<'a, T: UiTree, I: Injector, O: Operator> Cockpit<'a, T, I, O> {
                 self.history.push(REST_DROPPED.into());
                 Ok(Flow::Look)
             }
-            Err(e @ (Error::Other(_) | Error::Stale(_))) => self.skip(a, &e.to_string()),
-            Err(e) => {
+            Err(Halt::Away { why, typed }) => self.cut(a, &why, typed),
+            Err(Halt::Failed(e @ (Error::Other(_) | Error::Stale(_)))) => {
+                self.skip(a, &e.to_string())
+            }
+            Err(Halt::Failed(e)) => {
                 let why = e.to_string();
                 self.op.event(FlightEvent::Skipped {
                     action: a,

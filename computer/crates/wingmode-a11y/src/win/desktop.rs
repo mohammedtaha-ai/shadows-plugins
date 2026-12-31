@@ -164,7 +164,7 @@ fn describe(hwnd: HWND, pid: u32, front: HWND) -> WindowInfo {
     let mut class = [0u16; 64];
     let mut title = [0u16; 512];
     // SAFETY: read-only queries; the buffers are locals.
-    let (class, title, style, owned, minimized) = unsafe {
+    let (class, title, style, owned, owner, minimized) = unsafe {
         let n = GetClassNameW(hwnd, &mut class).max(0) as usize;
         let class = String::from_utf16_lossy(&class[..n]);
         let n = GetWindowTextW(hwnd, &mut title).max(0) as usize;
@@ -174,6 +174,10 @@ fn describe(hwnd: HWND, pid: u32, front: HWND) -> WindowInfo {
             wingmode_core::strip_format_chars(&title).trim().to_string(),
             WINDOW_EX_STYLE(GetWindowLongW(hwnd, GWL_EXSTYLE) as u32),
             GetWindow(hwnd, GW_OWNER).is_ok(),
+            match GetAncestor(hwnd, GA_ROOTOWNER) {
+                o if o.0.is_null() => hwnd,
+                o => o,
+            },
             IsIconic(hwnd).as_bool(),
         )
     };
@@ -192,6 +196,7 @@ fn describe(hwnd: HWND, pid: u32, front: HWND) -> WindowInfo {
         bounds: visible_bounds(hwnd),
         private: false,
         handle: hwnd.0 as isize,
+        owner: owner.0 as isize,
     }
 }
 

@@ -289,6 +289,9 @@ async fn a_program_cannot_split_a_command_over_two_calls() {
     let mut who = Person::new(false);
     for lines in ["type \"cmd /c del x\"", "key enter"] {
         let (mut tree, mut input) = (desk.clone(), desk.clone());
+        h.look(&mut White::new(), &mut tree, &mut input, &mut who, false)
+            .await
+            .unwrap();
         h.act(&mut White::new(), &mut tree, &mut input, &mut who, lines)
             .await
             .unwrap();
@@ -300,6 +303,9 @@ async fn a_program_cannot_split_a_command_over_two_calls() {
     h.forget();
     let mut who = Person::new(false);
     let (mut tree, mut input) = (desk.clone(), desk.clone());
+    h.look(&mut White::new(), &mut tree, &mut input, &mut who, false)
+        .await
+        .unwrap();
     let lines = "key enter";
     h.act(&mut White::new(), &mut tree, &mut input, &mut who, lines)
         .await

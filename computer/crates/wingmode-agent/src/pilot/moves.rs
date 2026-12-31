@@ -5,12 +5,13 @@ use std::time::{Duration, Instant};
 
 use wingmode_core::{
     Action, Chord, Error, Foreground, Injector, Key, Modifier, Motion, MouseButton, Point, Result,
-    ScrollDir, UiElement, UiTree,
+    ScrollDir, UiElement, UiTree, WindowInfo,
 };
+use wingmode_safety::lists::BROWSERS;
 use wingmode_safety::{Context, Permit, classify};
 
 use super::cockpit::{Cockpit, Flow, REST_DROPPED};
-use super::seen::{Landing, RERUN_TREE_BUDGET, Seen, is_secret, presses, target_of};
+use super::seen::{KeysTo, Landing, RERUN_TREE_BUDGET, Seen, is_secret, presses, target_of};
 use super::{Operator, STOP_POLL};
 
 /// Brief pause after clicking an input field in real flights so slow apps accept focus before
@@ -25,6 +26,10 @@ const PASTE_MIN_CHARS_LINES: usize = 40;
 const OPEN_WAIT: Duration = Duration::from_secs(6);
 /// ... and when that app is in front already.
 const OPEN_AGAIN_WAIT: Duration = Duration::from_millis(1200);
+/// Longest wait for a window that `focus` brings forward.
+const FOCUS_WAIT: Duration = Duration::from_millis(500);
+/// ... and for the one a click went to.
+const CLICK_WAIT: Duration = Duration::from_millis(300);
 
 impl<T: UiTree, I: Injector, O: Operator> Cockpit<'_, T, I, O> {
     /// Prefers the accessibility API (press, tick, set the value) over the mouse when the
@@ -247,6 +252,20 @@ impl<T: UiTree, I: Injector, O: Operator> Cockpit<'_, T, I, O> {
             }
             std::thread::sleep(STOP_POLL);
         }
+        // Another window may have come up instead.
+        let name = opened.to_lowercase();
+        let address = name.contains("://");
+        seen.keys = KeysTo::once(self.input, Duration::ZERO, |_, front| {
+            front.is_some_and(|f| {
+                let app = f.app.to_lowercase();
+                if address {
+                    BROWSERS.contains(&app.as_str())
+                } else {
+                    !name.is_empty()
+                        && (f.title.to_lowercase().contains(&name) || app.contains(&name))
+                }
+            })
+        });
         if arrived || there {
             self.ran(a, permit, format!("{a}  # opened \"{opened}\""), seen);
             Ok(Flow::Next)
@@ -273,11 +292,22 @@ pub(super) struct Aim<'a> {
 }
 
 impl Aim<'_> {
-    /// `Err` when a press at `p` would do something else than what was allowed.
-    pub fn check<T: UiTree>(&self, tree: &mut T, p: Point) -> Result<()> {
-        let other = tree
-            .window_at(p)
-            .is_some_and(|w| !w.minor && self.window.is_some_and(|then| then != w.handle));
+    /// The window a press at `p` goes to, by the number of its owner, when the platform can
+    /// tell. `Err` when the press would do something else than what was allowed.
+    pub fn check<T: UiTree>(&self, tree: &mut T, p: Point) -> Result<Option<isize>> {
+        let under = tree.window_at(p);
+        self.check_what_is_under(tree, p, under.as_ref())?;
+        Ok(under.map(|w| w.owner))
+    }
+
+    fn check_what_is_under<T: UiTree>(
+        &self,
+        tree: &mut T,
+        p: Point,
+        under: Option<&WindowInfo>,
+    ) -> Result<()> {
+        let other =
+            under.is_some_and(|w| !w.minor && self.window.is_some_and(|then| then != w.handle));
         if other {
             return Err(Error::Other(
                 "another window came up there: look again".into(),
@@ -330,19 +360,59 @@ fn overlap(a: &str, b: &str) -> bool {
     a.contains(b) || b.contains(a)
 }
 
-/// Runs one action. The permit must have been issued for exactly this action. `arrived` has the
-/// last word once the pointer is where a click goes.
+/// Why an action ended before it was done.
+#[derive(Debug)]
+pub(super) enum Halt {
+    /// Another window is in front than the one the keys are for. `typed` characters went in.
+    Away {
+        why: String,
+        typed: usize,
+    },
+    Failed(Error),
+}
+
+impl From<Error> for Halt {
+    fn from(e: Error) -> Self {
+        Self::Failed(e)
+    }
+}
+
+/// The last look before keys: they go to whatever is in front.
+fn ready<I: Injector>(input: &mut I, keys: &KeysTo, typed: usize) -> std::result::Result<(), Halt> {
+    keys.check(input).map_err(|why| Halt::Away { why, typed })
+}
+
+/// Clicks, and lets keys go to the window under the pointer once it is in front. When the
+/// platform cannot tell which one that is, they stay with the window they had.
+fn click<I: Injector>(
+    input: &mut I,
+    keys: &mut KeysTo,
+    (button, count): (MouseButton, u8),
+    under: Option<isize>,
+) -> Result<()> {
+    input.click(button, count)?;
+    if under.is_some() {
+        *keys = KeysTo::once(input, CLICK_WAIT, |front, _| front == under);
+    }
+    Ok(())
+}
+
+/// Runs one action. The permit must have been issued for exactly this action. `keys` is where
+/// keys may go, before and after it. `arrived` has the last word once the pointer is where a
+/// click goes, and tells which window that is.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn execute<I: Injector>(
     input: &mut I,
+    keys: &mut KeysTo,
     permit: &Permit,
     a: &Action,
     landing: &Landing,
     glide: Motion,
     paste: bool,
-    mut arrived: impl FnMut(Point) -> Result<()>,
-) -> Result<Option<String>> {
+    mut arrived: impl FnMut(Point) -> Result<Option<isize>>,
+) -> std::result::Result<Option<String>, Halt> {
     if !permit.covers(a) {
-        return Err(Error::Input(format!("no permit for `{a}`")));
+        return Err(Error::Input(format!("no permit for `{a}`")).into());
     }
     let at = |i: usize| {
         landing
@@ -354,14 +424,14 @@ pub(super) fn execute<I: Injector>(
     match a {
         Action::Click { button, count, .. } => {
             input.pointer_move(at(0)?, glide)?;
-            arrived(at(0)?)?;
-            input.click(*button, *count)?;
+            let under = arrived(at(0)?)?;
+            click(input, keys, (*button, *count), under)?;
         }
         Action::Type { target, text } => {
             if target.is_some() {
                 input.pointer_move(at(0)?, glide)?;
-                arrived(at(0)?)?;
-                input.click(MouseButton::Left, 1)?;
+                let under = arrived(at(0)?)?;
+                click(input, keys, (MouseButton::Left, 1), under)?;
                 if !matches!(glide, Motion::Instant) {
                     std::thread::sleep(TYPE_FOCUS_SETTLE);
                 }
@@ -371,21 +441,27 @@ pub(super) fn execute<I: Injector>(
                 let named = target_of(a).and(landing.element.as_ref());
                 match named.map(|e| e.role.as_str()) {
                     Some("edit" | "combobox") => {
+                        ready(input, keys, 0)?;
                         input.key(&Chord::new(vec![Modifier::Ctrl], Key::Char('a')))?;
                         if text.is_empty() {
+                            ready(input, keys, 0)?;
                             input.key(&Chord::new(vec![], Key::Backspace))?;
                             return Ok(None);
                         }
                     }
                     Some("document") => {
+                        ready(input, keys, 0)?;
                         input.key(&Chord::new(vec![Modifier::Ctrl], Key::End))?;
                     }
                     _ => {}
                 }
             }
-            put_in(input, text, paste)?;
+            put_in(input, keys, text, paste)?;
         }
-        Action::Key(chord) => input.key(chord)?,
+        Action::Key(chord) => {
+            ready(input, keys, 0)?;
+            input.key(chord)?;
+        }
         Action::Scroll {
             target,
             dir,
@@ -415,8 +491,12 @@ pub(super) fn execute<I: Injector>(
             let Some(title) = input.focus_window(name)? else {
                 return Err(Error::Other(
                     "no window has that title: use one from the list, or open the app".into(),
-                ));
+                )
+                .into());
             };
+            *keys = KeysTo::once(input, FOCUS_WAIT, |_, front| {
+                front.is_some_and(|f| f.title.trim() == title.trim())
+            });
             return Ok(Some(format!("{a}  # focused \"{title}\"")));
         }
         _ => {}
@@ -425,19 +505,31 @@ pub(super) fn execute<I: Injector>(
 }
 
 /// Types `text`, or pastes it when it is long. The line breaks at its end are pressed as
-/// Enter either way, since that is what they are for.
-fn put_in<I: Injector>(input: &mut I, text: &str, paste: bool) -> Result<()> {
+/// Enter either way, since that is what they are for. One character at a time, since another
+/// window may come to the front between any two.
+fn put_in<I: Injector>(
+    input: &mut I,
+    keys: &KeysTo,
+    text: &str,
+    paste: bool,
+) -> std::result::Result<(), Halt> {
     let body = text.trim_end_matches('\n');
     let chars = body.chars().count();
     let long = chars >= PASTE_MIN_CHARS || (body.contains('\n') && chars >= PASTE_MIN_CHARS_LINES);
-    if paste && long && input.paste_text(body)? {
-        for _ in 0..text.len() - body.len() {
-            input.key(&Chord::new(vec![], Key::Enter))?;
+    if paste && long {
+        ready(input, keys, 0)?;
+        if input.paste_text(body)? {
+            for i in 0..text.len() - body.len() {
+                ready(input, keys, chars + i)?;
+                input.key(&Chord::new(vec![], Key::Enter))?;
+            }
+            return Ok(());
         }
-        return Ok(());
     }
-    if !text.is_empty() {
-        input.type_text(text)?;
+    let mut buf = [0u8; 4];
+    for (typed, c) in text.chars().enumerate() {
+        ready(input, keys, typed)?;
+        input.type_text(c.encode_utf8(&mut buf))?;
     }
     Ok(())
 }
