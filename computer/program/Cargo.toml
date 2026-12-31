@@ -25,6 +25,9 @@ wingmode-overlay.workspace = true
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "time"] }
 tracing.workspace = true
 
+[target.'cfg(windows)'.build-dependencies]
+winresource.workspace = true
+
 [dev-dependencies]
 serde_json.workspace = true
 
