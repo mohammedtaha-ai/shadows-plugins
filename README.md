@@ -2,7 +2,7 @@
 
 Tools you add to [Shadows](https://github.com/mohammedtaha-ai/shadows) without rebuilding it.
 
-> Nothing is released yet. The first plugin is planned; this page says how it will work.
+> Nothing is released yet. The first plugin is in development; this page says how it will work.
 
 A plugin is a small program that runs on your computer and gives your assistant a new ability.
 Shadows will install, update and remove it from Settings, and you choose which agents may use it.
@@ -11,11 +11,24 @@ Shadows will install, update and remove it from Settings, and you choose which a
 
 | Plugin | What it gives | State |
 |---|---|---|
-| **Shadows Computer** (`computer/`) | AYLUL uses your screen, mouse and keyboard when you ask her to | planned |
+| **Shadows Computer** (`computer/`) | AYLUL uses your screen, mouse and keyboard when you ask her to | in development |
 
-Shadows Computer will be based on [Wingmode](https://github.com/mohammedtaha-ai/wingmode), which
-is Apache-2.0 and MIT. Its licences and notices stay with the code. The Wingmode project does not
+Shadows Computer is based on [Wingmode](https://github.com/mohammedtaha-ai/wingmode), which is
+Apache-2.0 and MIT. Its licences and notices stay with the code. The Wingmode project does not
 make or back it.
+
+### Building Shadows Computer
+
+On Windows, with [Rust](https://rustup.rs) and the C++ build tools of Visual Studio, from `computer/`:
+
+```powershell
+cargo test --workspace --locked
+cargo build --release --locked -p shadows-computer
+```
+
+The program is `computer/target/release/shadows-computer.exe`; `shadows-computer serve` speaks MCP on
+standard input and output. Do not let an assistant use it on a real desktop yet: it can still type
+into the wrong window.
 
 ## How a plugin works
 

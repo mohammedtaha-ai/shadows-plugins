@@ -1,0 +1,29 @@
+Shadows Computer
+================
+
+Based on Wingmode, https://github.com/fursonek/wingmode, by way of the fork
+https://github.com/mohammedtaha-ai/wingmode at commit
+84b32f2f487a58368b99646506cdf84f414624d8.
+
+Wingmode is licensed under MIT or Apache-2.0. Both texts are here, unchanged: LICENSE-MIT and
+LICENSE-APACHE. "Wingmode" and its logo belong to its project (TRADEMARKS.md), which neither
+makes nor backs this program.
+
+Fonts
+-----
+
+crates/wingmode-theme/fonts holds Archivo (Copyright 2020 The Archivo Project Authors) and
+Geist Mono (Copyright 2024 The Geist Project Authors), under the SIL Open Font License 1.1.
+Their licence texts are beside them: Archivo-OFL.txt and GeistMono-OFL.txt.
+
+What we changed
+---------------
+
+- Left out: the app, the command line, the voice, the `doctor` checks, the website, the brand
+  files and most of the packaging. The workspace and its lockfile hold only what the rest needs.
+- Added: program/, the binary, from the deck, `mcp serve`, the manifest and the build script of the
+  Wingmode command line. It offers no `fly` tool, and does not explain how to add itself to other
+  programs. Its icon is AYLUL's, from Shadows, and its version numbers are our own.
+- Renamed: what a person or a model reads says Shadows Computer, and so do the folders, the saved
+  keys, the environment variables and the windows. The crates keep their names. Wingmode's logo
+  and the examples that drew its brand files are gone.

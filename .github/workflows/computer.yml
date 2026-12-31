@@ -1,0 +1,54 @@
+name: computer
+
+# No path filter: these checks are required, and one that does not run blocks the pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: computer-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # RUSTFLAGS would replace the flags of `.cargo/config.toml`, and with them the C runtime
+  # that goes into the program.
+  CARGO_BUILD_WARNINGS: deny
+
+jobs:
+  windows:
+    name: Computer (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: computer
+    steps:
+      - uses: actions/checkout@v4
+      # rust-toolchain.toml pins the channel and components; rustup installs them on first use.
+      - run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: computer
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked -p shadows-computer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shadows-computer-windows-x64
+          path: computer/target/release/shadows-computer.exe
+          if-no-files-found: error
+
+  libraries:
+    name: Computer (libraries)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: computer/Cargo.toml
