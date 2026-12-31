@@ -302,3 +302,43 @@ async fn a_look_that_was_interrupted_is_not_trusted_with_keys() {
     assert_eq!(typed(1).await, ["type x"]);
     assert!(typed(2).await.is_empty());
 }
+
+/// Looks, then runs `lines` until `stops`: nothing comes after it, and nothing stays held.
+async fn stopped(lines: &str, stops: fn(&World, &[String]) -> bool) -> Vec<String> {
+    let desk = browser();
+    let mut h = hands();
+    look(&mut h, &desk, true).await;
+    let mut who = Person::new(true);
+    let watched = desk.clone();
+    who.stops = Some(Box::new(move || {
+        let log = watched.log();
+        let mut stop = false;
+        watched.change(|w| stop = stops(w, &log));
+        stop
+    }));
+    let done = act(&mut h, &desk, &mut who, lines).await.unwrap();
+    assert_eq!(done.ended, Some(Outcome::Stopped));
+    desk.change(|w| assert!(w.let_go > 0));
+    desk.log()
+}
+
+#[tokio::test]
+async fn a_stop_reaches_into_a_line() {
+    let in_a_text = |_: &World, log: &[String]| log == ["type my "];
+    let log = stopped("type \"my secret\"\nkey enter", in_a_text).await;
+    assert_eq!(log, ["type my "]);
+
+    let after_a_line = |_: &World, log: &[String]| log == ["key tab"];
+    let log = stopped("key tab\nkey enter", after_a_line).await;
+    assert_eq!(log, ["key tab"]);
+
+    // On the way of the pointer.
+    let there = |w: &World, _: &[String]| w.pointer.x > 0;
+    for line in [
+        "click @100,300",
+        "type @100,300 \"x\"",
+        "drag @100,300 @200,300",
+    ] {
+        assert!(stopped(line, there).await.is_empty(), "{line}");
+    }
+}

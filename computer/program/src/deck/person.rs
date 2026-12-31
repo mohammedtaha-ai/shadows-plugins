@@ -299,7 +299,13 @@ impl<'a> Op<'a> {
         }
     }
 
+    /// Their own hand, not a call that was cancelled.
+    pub fn person_took_over(&self) -> bool {
+        self.stopped || self.p.taken()
+    }
+
     pub fn taken_over(&mut self) {
+        self.event(FlightEvent::Say("The person took the controls."));
         self.p.show_the_door();
     }
 
@@ -429,7 +435,7 @@ impl Operator for Op<'_> {
     }
 
     fn stop_requested(&mut self) -> bool {
-        self.stopped || self.job.cancelled().load(Ordering::SeqCst) || self.p.taken()
+        self.person_took_over() || self.job.cancelled().load(Ordering::SeqCst)
     }
 
     fn event(&mut self, ev: FlightEvent<'_>) {

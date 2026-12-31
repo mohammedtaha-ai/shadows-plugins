@@ -11,7 +11,7 @@ use wingmode_safety::Policy;
 use super::cockpit::{Cockpit, Flow, Kept};
 use super::look;
 use super::seen::{KeysTo, Seen};
-use super::{FlightEvent, FlightOptions, Operator, Outcome, TierPolicy};
+use super::{FlightOptions, Operator, Outcome, TierPolicy};
 
 /// The most lines one call may run, so the person is never far from a pause.
 const MAX_LINES: usize = 20;
@@ -36,7 +36,7 @@ pub struct Picture {
 pub struct Acted {
     /// One line for each action: what ran, what did not, and why.
     pub notes: Vec<String>,
-    /// Why it ended early: the person took the controls or said no at a hold.
+    /// Why it ended early: it was stopped, or the person said no at a hold.
     pub ended: Option<Outcome>,
 }
 
@@ -227,9 +227,6 @@ impl Hands {
                 c.input.release_all()?;
                 ended = Some(Outcome::Stopped);
             }
-        }
-        if ended == Some(Outcome::Stopped) {
-            c.op.event(FlightEvent::Say(TAKEN));
         }
         let notes = std::mem::take(&mut c.history);
         self.kept = Some(c.keep());

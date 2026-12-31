@@ -23,6 +23,8 @@ use person::{Op, Person};
 /// How often the thread looks up between calls: the person may press Esc twice then too.
 const IDLE_POLL: Duration = Duration::from_millis(120);
 
+const CANCELLED: &str = "The call was cancelled.";
+
 pub struct Deck {
     plane: Plane,
     person: Person,
@@ -89,7 +91,7 @@ impl Deck {
 
     fn serve(&mut self, job: &Job) -> Result<Answer> {
         if job.cancelled().load(Ordering::SeqCst) {
-            return Ok(Answer::failed("The call was cancelled."));
+            return Ok(Answer::failed(CANCELLED));
         }
         // Read again for every call: the person may change the rules in the app meanwhile.
         let settings = Settings::load();
@@ -117,6 +119,10 @@ impl Deck {
             Ask::Act { lines, picture } => self.plane.act(&mut op, lines, *picture),
         };
         op.end_call();
+        if job.cancelled().load(Ordering::SeqCst) {
+            // The program never got the view, so it means nothing to it.
+            self.plane.hands.forget();
+        }
         answer
     }
 }
@@ -174,11 +180,16 @@ impl Plane {
             text.push('\n');
         }
         if let Some(end) = acted.ended {
-            text.push_str(ended(&end));
             if end == Outcome::Stopped {
                 self.hands.forget();
+                if !op.person_took_over() {
+                    // Stop in the program at the other end. The person did not take the mouse
+                    // from it, so its next request need not ask at the door.
+                    return Ok(Answer::failed(CANCELLED));
+                }
                 op.taken_over();
             }
+            text.push_str(ended(&end));
             return Ok(Answer::failed(text));
         }
         // What ran, ran: a program that heard only of the look that failed would do it again.

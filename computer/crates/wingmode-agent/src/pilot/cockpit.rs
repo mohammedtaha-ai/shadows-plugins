@@ -10,7 +10,7 @@ use wingmode_safety::{Context, Decision, Gate, Permit, Policy};
 
 use super::guard::Guard;
 use super::history::tool_result;
-use super::moves::{Aim, Halt, execute};
+use super::moves::{Aim, Halt, Watch, execute};
 use super::seen::{CLOSED_TITLE, Seen, target_of};
 use super::windows::PagesBehind;
 use super::{
@@ -578,11 +578,14 @@ impl<'a, T: UiTree, I: Injector, O: Operator> Cockpit<'a, T, I, O> {
         };
         let tree = &mut *self.tree;
         let arrived = |p| aim.check(tree, p);
-        let mut keys = seen.keys.clone();
+        let mut watch = Watch {
+            op: &mut *self.op,
+            keys: seen.keys.clone(),
+        };
         let result = execute(
-            self.input, &mut keys, &permit, a, &landing, self.glide, paste, arrived,
+            self.input, &mut watch, &permit, a, &landing, self.glide, paste, arrived,
         );
-        seen.keys = keys;
+        seen.keys = watch.keys;
         seen.stale = true;
         match result {
             Ok(note) => {
@@ -602,6 +605,13 @@ impl<'a, T: UiTree, I: Injector, O: Operator> Cockpit<'a, T, I, O> {
                 ));
                 self.history.push(REST_DROPPED.into());
                 Ok(Flow::Look)
+            }
+            Err(Halt::Stopped) => {
+                self.op.event(FlightEvent::Skipped {
+                    action: a,
+                    why: "stopped",
+                });
+                self.stopped()
             }
             Err(Halt::Away { why, typed }) => self.cut(a, &why, typed),
             Err(Halt::Failed(e @ (Error::Other(_) | Error::Stale(_)))) => {

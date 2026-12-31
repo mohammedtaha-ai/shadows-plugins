@@ -363,6 +363,8 @@ fn overlap(a: &str, b: &str) -> bool {
 /// Why an action ended before it was done.
 #[derive(Debug)]
 pub(super) enum Halt {
+    /// The person took the controls, or nobody waits for the call any more.
+    Stopped,
     /// Another window is in front than the one the keys are for. `typed` characters went in.
     Away {
         why: String,
@@ -377,33 +379,52 @@ impl From<Error> for Halt {
     }
 }
 
-/// The last look before keys: they go to whatever is in front.
-fn ready<I: Injector>(input: &mut I, keys: &KeysTo, typed: usize) -> std::result::Result<(), Halt> {
-    keys.check(input).map_err(|why| Halt::Away { why, typed })
+/// What is asked again inside a line, before every press.
+pub(super) struct Watch<'a, O> {
+    pub op: &'a mut O,
+    /// Where keys may go, before and after the action.
+    pub keys: KeysTo,
 }
 
-/// Clicks, and lets keys go to the window under the pointer once it is in front. When the
-/// platform cannot tell which one that is, they stay with the window they had.
-fn click<I: Injector>(
-    input: &mut I,
-    keys: &mut KeysTo,
-    (button, count): (MouseButton, u8),
-    under: Option<isize>,
-) -> Result<()> {
-    input.click(button, count)?;
-    if under.is_some() {
-        *keys = KeysTo::once(input, CLICK_WAIT, |front, _| front == under);
+impl<O: Operator> Watch<'_, O> {
+    /// Whether to go on at all.
+    fn go_on(&mut self) -> std::result::Result<(), Halt> {
+        if self.op.stop_requested() {
+            return Err(Halt::Stopped);
+        }
+        Ok(())
     }
-    Ok(())
+
+    /// The last look before keys: they go to whatever is in front.
+    fn ready<I: Injector>(&mut self, input: &mut I, typed: usize) -> std::result::Result<(), Halt> {
+        self.go_on()?;
+        let there = self.keys.check(input);
+        there.map_err(|why| Halt::Away { why, typed })
+    }
+
+    /// Clicks, and lets keys go to the window under the pointer once it is in front. When the
+    /// platform cannot tell which one that is, they stay with the window they had.
+    fn click<I: Injector>(
+        &mut self,
+        input: &mut I,
+        (button, count): (MouseButton, u8),
+        under: Option<isize>,
+    ) -> std::result::Result<(), Halt> {
+        self.go_on()?;
+        input.click(button, count)?;
+        if under.is_some() {
+            self.keys = KeysTo::once(input, CLICK_WAIT, |front, _| front == under);
+        }
+        Ok(())
+    }
 }
 
-/// Runs one action. The permit must have been issued for exactly this action. `keys` is where
-/// keys may go, before and after it. `arrived` has the last word once the pointer is where a
-/// click goes, and tells which window that is.
+/// Runs one action. The permit must have been issued for exactly this action. `arrived` has the
+/// last word once the pointer is where a click goes, and tells which window that is.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn execute<I: Injector>(
+pub(super) fn execute<I: Injector, O: Operator>(
     input: &mut I,
-    keys: &mut KeysTo,
+    watch: &mut Watch<'_, O>,
     permit: &Permit,
     a: &Action,
     landing: &Landing,
@@ -425,13 +446,13 @@ pub(super) fn execute<I: Injector>(
         Action::Click { button, count, .. } => {
             input.pointer_move(at(0)?, glide)?;
             let under = arrived(at(0)?)?;
-            click(input, keys, (*button, *count), under)?;
+            watch.click(input, (*button, *count), under)?;
         }
         Action::Type { target, text } => {
             if target.is_some() {
                 input.pointer_move(at(0)?, glide)?;
                 let under = arrived(at(0)?)?;
-                click(input, keys, (MouseButton::Left, 1), under)?;
+                watch.click(input, (MouseButton::Left, 1), under)?;
                 if !matches!(glide, Motion::Instant) {
                     std::thread::sleep(TYPE_FOCUS_SETTLE);
                 }
@@ -441,25 +462,25 @@ pub(super) fn execute<I: Injector>(
                 let named = target_of(a).and(landing.element.as_ref());
                 match named.map(|e| e.role.as_str()) {
                     Some("edit" | "combobox") => {
-                        ready(input, keys, 0)?;
+                        watch.ready(input, 0)?;
                         input.key(&Chord::new(vec![Modifier::Ctrl], Key::Char('a')))?;
                         if text.is_empty() {
-                            ready(input, keys, 0)?;
+                            watch.ready(input, 0)?;
                             input.key(&Chord::new(vec![], Key::Backspace))?;
                             return Ok(None);
                         }
                     }
                     Some("document") => {
-                        ready(input, keys, 0)?;
+                        watch.ready(input, 0)?;
                         input.key(&Chord::new(vec![Modifier::Ctrl], Key::End))?;
                     }
                     _ => {}
                 }
             }
-            put_in(input, keys, text, paste)?;
+            put_in(input, watch, text, paste)?;
         }
         Action::Key(chord) => {
-            ready(input, keys, 0)?;
+            watch.ready(input, 0)?;
             input.key(chord)?;
         }
         Action::Scroll {
@@ -481,6 +502,7 @@ pub(super) fn execute<I: Injector>(
         }
         Action::Drag { .. } => {
             input.pointer_move(at(0)?, glide)?;
+            watch.go_on()?;
             input.button(MouseButton::Left, true)?;
             let r = input.pointer_move(at(1)?, Motion::Glide { ms: 200 });
             input.button(MouseButton::Left, false)?;
@@ -494,7 +516,7 @@ pub(super) fn execute<I: Injector>(
                 )
                 .into());
             };
-            *keys = KeysTo::once(input, FOCUS_WAIT, |_, front| {
+            watch.keys = KeysTo::once(input, FOCUS_WAIT, |_, front| {
                 front.is_some_and(|f| f.title.trim() == title.trim())
             });
             return Ok(Some(format!("{a}  # focused \"{title}\"")));
@@ -507,9 +529,9 @@ pub(super) fn execute<I: Injector>(
 /// Types `text`, or pastes it when it is long. The line breaks at its end are pressed as
 /// Enter either way, since that is what they are for. One character at a time, since another
 /// window may come to the front between any two.
-fn put_in<I: Injector>(
+fn put_in<I: Injector, O: Operator>(
     input: &mut I,
-    keys: &KeysTo,
+    watch: &mut Watch<'_, O>,
     text: &str,
     paste: bool,
 ) -> std::result::Result<(), Halt> {
@@ -517,10 +539,10 @@ fn put_in<I: Injector>(
     let chars = body.chars().count();
     let long = chars >= PASTE_MIN_CHARS || (body.contains('\n') && chars >= PASTE_MIN_CHARS_LINES);
     if paste && long {
-        ready(input, keys, 0)?;
+        watch.ready(input, 0)?;
         if input.paste_text(body)? {
             for i in 0..text.len() - body.len() {
-                ready(input, keys, chars + i)?;
+                watch.ready(input, chars + i)?;
                 input.key(&Chord::new(vec![], Key::Enter))?;
             }
             return Ok(());
@@ -528,7 +550,7 @@ fn put_in<I: Injector>(
     }
     let mut buf = [0u8; 4];
     for (typed, c) in text.chars().enumerate() {
-        ready(input, keys, typed)?;
+        watch.ready(input, typed)?;
         input.type_text(c.encode_utf8(&mut buf))?;
     }
     Ok(())

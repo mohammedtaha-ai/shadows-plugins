@@ -371,8 +371,8 @@ impl ServerHandler for Server {
 mod tests {
     use std::sync::mpsc;
 
-    use rmcp::model::{ClientConfig, ProtocolVersion};
-    use rmcp::service::ClientLifecycleMode;
+    use rmcp::model::{CallToolRequest, ClientConfig, ClientRequest, ProtocolVersion};
+    use rmcp::service::{ClientLifecycleMode, PeerRequestOptions};
     use rmcp::service::{ClientServiceExt, RoleClient, RunningService};
 
     use super::*;
@@ -454,6 +454,33 @@ mod tests {
                 "{r:?}"
             );
             client.cancel().await.unwrap();
+        }
+    }
+
+    /// What the desk looks up at while it works: the program no longer waits.
+    #[tokio::test]
+    async fn a_cancelled_call_is_known_to_the_desk() {
+        for mode in modes() {
+            let (began, mut running) = tokio::sync::mpsc::unbounded_channel();
+            let (ended, mut seen) = tokio::sync::mpsc::unbounded_channel();
+            let client = connect(mode, move |job| {
+                began.send(()).unwrap();
+                let cancelled = job.cancelled();
+                let t = std::time::Instant::now();
+                while !cancelled.load(Ordering::SeqCst) && t.elapsed() < Duration::from_secs(5) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                ended.send(cancelled.load(Ordering::SeqCst)).unwrap();
+                Answer::default()
+            })
+            .await;
+            let lines = call("act", json!({"lines": "key ctrl+s"}));
+            let request = ClientRequest::CallToolRequest(CallToolRequest::new(lines));
+            let options = PeerRequestOptions::no_options();
+            let sent = client.send_cancellable_request(request, options).await;
+            running.recv().await.unwrap();
+            sent.unwrap().cancel(None).await.unwrap();
+            assert!(seen.recv().await.unwrap());
         }
     }
 

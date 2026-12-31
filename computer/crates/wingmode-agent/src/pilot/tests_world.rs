@@ -44,7 +44,9 @@ pub(super) struct World {
     /// Dialogs, each with the number of the window that owns it.
     pub owners: Vec<(isize, isize)>,
     /// Where the pointer is.
-    pointer: Point,
+    pub pointer: Point,
+    /// How often everything that is held was let go.
+    pub let_go: u32,
     /// The last thing in the log is a text that is being typed.
     typing: bool,
     /// Apps `open` can start, and the window each one brings up.
@@ -256,6 +258,7 @@ impl Injector for Desk {
         Ok(Some(there.title))
     }
     fn release_all(&mut self) -> Result<()> {
+        self.0.borrow_mut().let_go += 1;
         Ok(())
     }
     fn foreground(&mut self) -> Option<Foreground> {
@@ -345,6 +348,8 @@ pub(super) struct Person {
     pub refused: Vec<String>,
     retries: u32,
     pub on_ask: Option<Box<dyn FnMut()>>,
+    /// Whether to stop, asked again and again.
+    pub stops: Option<Box<dyn FnMut() -> bool>>,
     /// What the gate said about each action: the deed, and whether it is a secret.
     pub gates: Vec<(String, bool)>,
 }
@@ -357,6 +362,7 @@ impl Person {
             refused: vec![],
             retries: 0,
             on_ask: None,
+            stops: None,
             gates: vec![],
         }
     }
@@ -375,7 +381,7 @@ impl Operator for Person {
         PhysicalApproval::from_press(wingmode_input::PhysicalPress::simulated(), req)
     }
     fn stop_requested(&mut self) -> bool {
-        false
+        self.stops.as_mut().is_some_and(|stops| stops())
     }
     fn event(&mut self, ev: FlightEvent<'_>) {
         match ev {

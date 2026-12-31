@@ -204,7 +204,8 @@ pub enum Outcome {
     Done,
     DryRun,
     MaxSteps,
-    /// The person took the controls (pressed Esc twice, or pressed Stop).
+    /// The person took the controls (pressed Esc twice, or pressed Stop), or the program that
+    /// asked no longer waits.
     Stopped,
     /// The person said no at a hold.
     Declined,
@@ -309,7 +310,7 @@ pub trait Operator {
     /// Shows the review card. Returns the person's approval, which only a physical click or
     /// key press can produce; `None` means no.
     fn confirm(&mut self, req: &ReviewRequest) -> Option<PhysicalApproval>;
-    /// Polled before every action.
+    /// Polled before every action, and inside one before every click and key.
     fn stop_requested(&mut self) -> bool;
     fn event(&mut self, ev: FlightEvent<'_>);
 }
