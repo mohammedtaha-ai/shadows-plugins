@@ -9,7 +9,7 @@ use wingmode_agent::{
 };
 use wingmode_core::{MonitorInfo, RiskClass, app_name, escape_untrusted_text};
 use wingmode_input::{Handover, PhysicalPress, physical_press_since};
-use wingmode_mcp::server::Job;
+use wingmode_mcp::server::{Ask, Job};
 use wingmode_overlay::island::{Caption, FlySteps, IslandHit, IslandView, Speaker, Tone};
 use wingmode_overlay::{AeroEvent, AeroState, AeroSurface, Overlay};
 
@@ -213,8 +213,12 @@ pub struct Op<'a> {
 
 impl<'a> Op<'a> {
     pub fn new(p: &'a mut Person, job: &'a Job) -> Self {
+        let does = match job.ask {
+            Ask::Wait { .. } => "waiting",
+            _ => "looking",
+        };
         Self {
-            step: format!("{} is looking", job.who),
+            step: format!("{} is {does}", job.who),
             p,
             job,
             act: String::new(),

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 /// Listing the tools never reaches the thread that owns the screen, so nothing is drawn or
 /// asked here.
 #[test]
-fn a_client_is_offered_look_and_act_only() {
+fn a_client_is_offered_look_act_and_wait_only() {
     let mut program = Command::new(env!("CARGO_BIN_EXE_shadows-computer"))
         .arg("serve")
         .stdin(Stdio::piped())
@@ -60,5 +60,5 @@ fn a_client_is_offered_look_and_act_only() {
         .iter()
         .map(|t| t["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["look", "act"]);
+    assert_eq!(names, ["look", "act", "wait"]);
 }

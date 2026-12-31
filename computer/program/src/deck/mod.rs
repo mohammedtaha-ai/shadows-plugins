@@ -9,9 +9,9 @@ mod person;
 
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use wingmode_agent::{FlightOptions, Hands, Outcome};
+use wingmode_agent::{FlightOptions, Hands, Operator, Outcome};
 use wingmode_capture::Following;
 use wingmode_config::Settings;
 use wingmode_core::{Error, MonitorInfo, Result, ScreenSource, UiTree};
@@ -22,6 +22,9 @@ use person::{Op, Person};
 
 /// How often the thread looks up between calls: the person may press Esc twice then too.
 const IDLE_POLL: Duration = Duration::from_millis(120);
+
+/// How often a wait looks up: the person may take the controls, or the call be cancelled.
+const WAIT_POLL: Duration = Duration::from_millis(50);
 
 const CANCELLED: &str = "The call was cancelled.";
 
@@ -117,6 +120,7 @@ impl Deck {
         let answer = match &job.ask {
             Ask::Look { picture } => self.plane.look(&mut op, *picture),
             Ask::Act { lines, picture } => self.plane.act(&mut op, lines, *picture),
+            Ask::Wait { seconds, picture } => self.plane.wait(&mut op, *seconds, *picture),
         };
         op.end_call();
         if job.cancelled().load(Ordering::SeqCst) {
@@ -181,13 +185,7 @@ impl Plane {
         }
         if let Some(end) = acted.ended {
             if end == Outcome::Stopped {
-                self.hands.forget();
-                if !op.person_took_over() {
-                    // Stop in the program at the other end. The person did not take the mouse
-                    // from it, so its next request need not ask at the door.
-                    return Ok(Answer::failed(CANCELLED));
-                }
-                op.taken_over();
+                return Ok(self.stopped(op, text));
             }
             text.push_str(ended(&end));
             return Ok(Answer::failed(text));
@@ -202,6 +200,32 @@ impl Plane {
                 "{text}\nLooking at the screen after that failed: {e}"
             )),
         })
+    }
+
+    fn wait(&mut self, op: &mut Op<'_>, seconds: u64, picture: bool) -> Result<Answer> {
+        let end = Instant::now() + Duration::from_secs(seconds);
+        loop {
+            if op.stop_requested() {
+                return Ok(self.stopped(op, String::new()));
+            }
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return self.look(op, picture);
+            }
+            std::thread::sleep(left.min(WAIT_POLL));
+        }
+    }
+
+    /// Answers a call that was stopped, after what `text` says of it.
+    fn stopped(&mut self, op: &mut Op<'_>, text: String) -> Answer {
+        self.hands.forget();
+        if !op.person_took_over() {
+            // Stop in the program at the other end. The person did not take the mouse from it,
+            // so its next request need not ask at the door.
+            return Answer::failed(CANCELLED);
+        }
+        op.taken_over();
+        Answer::failed(text + ended(&Outcome::Stopped))
     }
 }
 

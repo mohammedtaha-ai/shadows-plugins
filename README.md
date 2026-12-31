@@ -27,8 +27,7 @@ cargo build --release --locked -p shadows-computer
 ```
 
 The program is `computer/target/release/shadows-computer.exe`; `shadows-computer serve` speaks MCP on
-standard input and output. Do not let an assistant use it on a real desktop yet: it can still type
-into the wrong window.
+standard input and output. It has not been tried on a real desktop yet.
 
 ## How a plugin works
 

@@ -30,7 +30,12 @@ pub enum Ask {
     Look { picture: bool },
     /// Runs action lines, then looks.
     Act { lines: String, picture: bool },
+    /// Waits this many seconds, then looks.
+    Wait { seconds: u64, picture: bool },
 }
+
+/// How long one call of `wait` may take, in seconds.
+const WAIT: std::ops::RangeInclusive<u64> = 1..=30;
 
 /// One tool call, for the thread that owns the desktop.
 pub struct Job {
@@ -106,7 +111,7 @@ scroll down 3                    turn the wheel; scroll @x,y down 3 at a place
 drag @x1,y1 @x2,y2               press at the first point, release at the second
 open "Notepad"                   start an app by name, or open "https://example.com"
 focus "Notepad"                  bring a window to the front by its title or app
-wait 500ms                       wait for something slow; the screen settles by itself
+wait 500ms                       wait between two lines; to only wait, use the tool `wait`
 hold send "Send this email?"     ask the person before the next line: send, pay, delete, run or
                                  secret
 say "The list is in Notepad."    tell the person something
@@ -162,6 +167,29 @@ fn tools() -> Vec<Tool> {
             })),
         )
         .with_annotations(hints("Use the mouse and keyboard", false)),
+        Tool::new(
+            "wait",
+            "Waits while something slow goes on (a download, a page that loads), then shows the \
+             window in front as `look` does. It touches nothing.",
+            schema(json!({
+                "type": "object",
+                "properties": {
+                    "seconds": {
+                        "type": "integer",
+                        "minimum": WAIT.start(),
+                        "maximum": WAIT.end(),
+                        "description": "How long to wait."
+                    },
+                    "screenshot": {
+                        "type": "boolean",
+                        "description": "Return a screenshot with the view afterwards.",
+                        "default": false
+                    }
+                },
+                "required": ["seconds"]
+            })),
+        )
+        .with_annotations(hints("Wait, then look at the screen", true)),
     ]
 }
 
@@ -322,6 +350,17 @@ fn ask(name: &str, args: &JsonObject) -> Result<Ask, String> {
             lines: text("lines")?,
             picture: flag("screenshot")?,
         }),
+        "wait" => Ok(Ask::Wait {
+            seconds: args
+                .get("seconds")
+                .and_then(Value::as_u64)
+                .filter(|s| WAIT.contains(s))
+                .ok_or_else(|| {
+                    let (least, most) = (WAIT.start(), WAIT.end());
+                    format!("`seconds` must be a whole number from {least} to {most}")
+                })?,
+            picture: flag("screenshot")?,
+        }),
         _ => Err(format!("there is no tool named `{name}`")),
     }
 }
@@ -435,7 +474,7 @@ mod tests {
                 .into_iter()
                 .map(|t| t.name)
                 .collect();
-            assert_eq!(names, ["look", "act"]);
+            assert_eq!(names, ["look", "act", "wait"]);
 
             let r = client
                 .call_tool(call("look", json!({"screenshot": true})))
@@ -497,6 +536,27 @@ mod tests {
             assert_eq!(r.is_error, Some(true));
             let text = &r.content[0].as_text().unwrap().text;
             assert!(text.contains(why), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_wait_is_whole_seconds_within_its_range() {
+        let wait = |args: Value| ask("wait", args.as_object().unwrap());
+        for seconds in [1, 30] {
+            let asked = wait(json!({"seconds": seconds, "screenshot": true}));
+            let picture = true;
+            assert_eq!(asked, Ok(Ask::Wait { seconds, picture }));
+        }
+        for args in [
+            json!({}),
+            json!({"seconds": 0}),
+            json!({"seconds": 31}),
+            json!({"seconds": -1}),
+            json!({"seconds": 1.5}),
+            json!({"seconds": "5"}),
+        ] {
+            let why = wait(args.clone()).unwrap_err();
+            assert!(why.contains("from 1 to 30"), "{args}: {why}");
         }
     }
 
